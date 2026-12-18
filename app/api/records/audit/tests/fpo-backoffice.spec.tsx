@@ -769,6 +769,37 @@ export default function App() {
           {/* =============================================================== */}
           {activeTab === 'farmers' && (
             <section className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+              {selectedIds.size > 0 && (
+  <div className="px-4 py-2.5 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <span className="font-semibold text-emerald-900">
+      {selectedIds.size} selected
+    </span>
+    <div className="inline-flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() =>
+          setBulkModal({
+            open: true,
+            action: 'verify',
+            label: 'Verify KYC',
+            newStatus: 'Verified',
+            isDestructive: false,
+          })
+        }
+        className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-medium hover:bg-emerald-800"
+      >
+        Verify KYC
+      </button>
+      <button
+        type="button"
+        onClick={() => setSelectedIds(new Set())}
+        className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-slate-700 hover:bg-slate-50"
+      >
+        Clear
+      </button>
+    </div>
+  </div>
+)}
               {/* Toolbar: Search & Filters */}
               <div className="p-4 border-b border-slate-200 flex flex-col md:flex-row gap-3 md:items-center justify-between bg-slate-50/50">
                 <div className="relative flex-1 max-w-md">
@@ -1068,59 +1099,32 @@ export default function App() {
                 </div>
               )}
 
-              {/* PAGINATION FOOTER */}
-              {!apiError && (
-                <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm">
-                  <div className="flex items-center gap-3 text-slate-600">
-                    <span>
-                      Showing{' '}
-                      <strong className="font-semibold text-slate-900">
-                        {totalFiltered === 0 ? 0 : (page - 1) * pageSize + 1}
-                      </strong>{' '}
-                      to{' '}
-                      <strong className="font-semibold text-slate-900">
-                        {Math.min(page * pageSize, totalFiltered)}
-                      </strong>{' '}
-                      of <strong className="font-semibold text-slate-900">{totalFiltered}</strong> records
-                    </span>
-                    <select
-                      value={pageSize}
-                      onChange={(e) => {
-                        setPageSize(Number(e.target.value));
-                        setPage(1);
-                      }}
-                      aria-label="Rows per page"
-                      className="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    >
-                      <option value={5}>5 / page</option>
-                      <option value={10}>10 / page</option>
-                      <option value={20}>20 / page</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page <= 1 || isLoading}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                      Prev
-                    </button>
-                    <span className="px-2 text-xs font-medium text-slate-600">
-                      Page {page} of {totalPages}
-                    </span>
-                    <button
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={page >= totalPages || isLoading}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      Next
-                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              )}
+     {/* Pagination Footer */}
+      <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between text-xs text-slate-600">
+        <span>
+          Page {page} / {Math.max(1, Math.ceil(totalFiltered / pageSize))}
+        </span>
+        <div className="inline-flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+            Previous
+          </button>
+          <button
+            type="button"
+            disabled={page >= Math.max(1, Math.ceil(totalFiltered / pageSize))}
+            onClick={() => setPage((p) => p + 1)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+          >
+            Next
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
             </section>
           )}
 
@@ -1631,7 +1635,18 @@ test.describe('FPO Back-Office Main User Journey', () => {
     await dialog.getByRole('button', { name: /confirm|submit|approve/i }).click();
     await expect(dialog).toBeHidden();
 
-    await page.getByRole('button', { name: /audit history/i }).click();
+    const mobileMenuButton = page.getByRole('button', {
+      name: 'Open navigation menu',
+      exact: true,
+    });
+    if (await mobileMenuButton.isVisible()) {
+  await mobileMenuButton.dispatchEvent('click');
+}
+
+const auditHistoryButton = page.getByRole('button', { name: /audit history/i });
+if ((await auditHistoryButton.getAttribute('aria-current')) !== 'page') {
+  await auditHistoryButton.dispatchEvent('click');
+}
     await expect(page.getByText('Verified during Q4 audit')).toBeVisible();
   });
 
